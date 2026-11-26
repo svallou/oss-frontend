@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Схема дома — 24 этажа (ОСС)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #273449;
+    --accent: #38bdf8;
+    --accent-2: #0ea5e9;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #475569;
+    
+    --apt-fill: #cbd5e1;
+    --apt-hover: #94a3b8;
+    --apt-selected: #f59e0b;
+    --apt-selected-fill: #fef3c7;
+    --stroke-outer: #64748b;
+    --stroke-inner: #64748b;
+    
+    --success: #22c55e;
+    --for: #22c55e;
+    --against: #ef4444;
+    --occupied-fill: #dcfce7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+
+  .layout {
+    width: 100%;
+    max-width: 1400px;
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 1024px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  header { text-align: center; }
+  header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.5px; }
+  header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+  .floor-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: var(--panel);
+    padding: 14px 18px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .floor-bar button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-size: 1rem;
+    cursor: pointer;
+    font-weight: 600;
+    transition: 0.15s;
+  }
+  .floor-bar button:hover:not(:disabled) {
+    background: var(--accent-2);
+    border-color: var(--accent-2);
+  }
+  .floor-bar button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .floor-input-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .floor-input-wrap label {
+    font-size: 0.7rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .floor-input-row { display: flex; gap: 6px; }
+
+  #floorInput {
+    width: 72px;
+    padding: 10px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+  }
+  #floorInput:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+  }
+  #floorInput.invalid { border-color: #ef4444; }
+
+  .floor-hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    min-height: 1em;
+  }
+  .floor-hint.error { color: #f87171; }
+
+  .floor-plan {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .floor-plan h2 {
+    font-size: 1rem; color: var(--muted); font-weight: 500;
+    margin-bottom: 14px; text-transform: uppercase; letter-spacing: 1px;
+  }
+
+  .svg-holder {
+    width: 100%;
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 10px;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.1);
+  }
+
+  svg.floor-plan {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 80vh;
+  }
+
+  .apt {
+    fill: var(--apt-fill);
+    stroke: var(--stroke-inner);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    cursor: pointer;
+    transition: fill 0.2s, stroke 0.2s;
+  }
+  .apt:hover { fill: var(--apt-hover); }
+  
+  .apt.selected {
+    fill: var(--apt-selected-fill);
+    stroke: var(--apt-selected);
+    stroke-width: 4;
+  }
+
+  .apt.occupied { fill: var(--occupied-fill); }
+
+  .apt.voted-for { stroke: var(--for); stroke-width: 4; }
+  .apt.voted-against { stroke: var(--against); stroke-width: 4; }
+
+  .apt.selected.voted-for,
+  .apt.selected.voted-against {
+    stroke: var(--apt-selected);
+    stroke-width: 4;
+  }
+
+  .apt-num {
+    fill: #1e293b;
+    font-size: 32px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+    user-select: none;
+  }
+  
+  .apt-area {
+    fill: #475569;
+    font-size: 15px;
+    font-weight: 600;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .apt-name {
+    fill: #0f172a;
+    font-size: 11px;
+    font-weight: 600;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+    user-select: none;
+    font-family: Arial, sans-serif;
+  }
+
+  .vote-icon {
+    font-size: 18px;
+    font-weight: 900;
+    pointer-events: none;
+    user-select: none;
+  }
+  .vote-icon.for { fill: var(--for); }
+  .vote-icon.against { fill: var(--against); }
+
+  .hall {
+    fill: #e2e8f0;
+    stroke: var(--stroke-inner);
+    stroke-width: 3;
+    pointer-events: none;
+  }
+
+  .shaft { stroke: #64748b; stroke-width: 2; fill: #cbd5e1; }
+  .shaft-x { stroke: #64748b; stroke-width: 2; }
+  .stairs { fill: #cbd5e1; stroke: #64748b; stroke-width: 2; }
+  .hall-text { fill: #64748b; font-size: 16px; font-weight: 700; text-anchor: middle; }
+
+  .form-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+
+  .form-panel h2 {
+    font-size: 1rem; color: var(--muted); font-weight: 500;
+    margin-bottom: 14px; text-transform: uppercase; letter-spacing: 1px;
+  }
+
+  .form-empty { color: var(--muted); font-size: 0.95rem; }
+
+  .apartment-tag {
+    display: inline-block;
+    background: var(--apt-selected);
+    color: #1a1200;
+    font-weight: 700;
+    padding: 4px 14px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    margin-bottom: 16px;
+  }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .field input[type="text"],
+  .field input[type="tel"],
+  .field select {
+    width: 100%; padding: 12px 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text); font-size: 1rem; outline: none; transition: 0.15s;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+  }
+  .field input.invalid { border-color: #ef4444; }
+
+  .error { color: #f87171; font-size: 0.8rem; margin-top: 4px; display: none; }
+  .error.show { display: block; }
+
+  .actions { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .btn-primary {
+    flex: 1; background: var(--accent-2); color: #05202e;
+    border: none; border-radius: 10px; padding: 12px;
+    font-size: 1rem; font-weight: 700; cursor: pointer; transition: 0.15s; min-width: 160px;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent); }
+  .btn-primary:disabled { 
+    background: var(--border); 
+    color: var(--muted); 
+    cursor: not-allowed; 
+  }
+  
+  .btn-secondary {
+    background: transparent; color: var(--muted); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 18px; cursor: pointer; font-size: 0.95rem; transition: 0.15s;
+  }
+  .btn-secondary:hover { color: var(--text); border-color: var(--muted); }
+
+  .saved-info { margin-top: 14px; font-size: 0.9rem; color: var(--success); display: none; }
+  .saved-info.show { display: block; }
+
+  .stats-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    position: sticky;
+    top: 24px;
+  }
+  .stats-panel h2 {
+    font-size: 1rem; color: var(--muted); font-weight: 500;
+    margin-bottom: 14px; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .stat-block {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .stat-block h3 {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+    font-size: 0.95rem;
+  }
+  .stat-row:last-child { margin-bottom: 0; }
+  .stat-row .label { color: var(--muted); }
+  .stat-row .value { font-weight: 700; color: var(--text); }
+  
+  .stat-row .value.for { color: var(--for); }
+  .stat-row .value.against { color: var(--against); }
+
+  .progress-bar {
+    height: 10px;
+    background: var(--against);
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    margin-top: 8px;
+    margin-bottom: 12px;
+  }
+  .progress-bar .for-fill {
+    height: 100%;
+    background: var(--for);
+    transition: width 0.3s ease;
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  
+  <div class="app">
+    <header>
+      <h1>🏢 Схема дома — 24 этажа</h1>
+      <p>Первый этаж нежилой. Нумерация квартир начинается со 2-го этажа.</p>
+    </header>
+
+    <div class="floor-bar">
+      <button id="prevFloor" title="Предыдущий этаж">← Ниже</button>
+      <div class="floor-input-wrap">
+        <label for="floorInput">Этаж (2–24)</label>
+        <div class="floor-input-row">
+          <input type="number" id="floorInput" min="2" max="24" value="2">
+          <button id="goFloorBtn">Перейти</button>
+        </div>
+      </div>
+      <button id="nextFloor" title="Следующий этаж">Выше →</button>
+    </div>
+    <div class="floor-hint" id="floorHint"></div>
+
+    <div class="floor-plan">
+      <h2>План этажа</h2>
+      <div class="svg-holder">
+        <svg class="floor-plan" viewBox="0 0 800 840" xmlns="http://www.w3.org/2000/svg">
+          
+          <rect class="hall" x="220" y="250" width="300" height="300" rx="0"/>
+          
+          <rect class="shaft" x="235" y="270" width="70" height="70" rx="4"/>
+          <line class="shaft-x" x1="235" y1="270" x2="305" y2="340"/>
+          <line class="shaft-x" x1="305" y1="270" x2="235" y2="340"/>
+          
+          <rect class="shaft" x="235" y="355" width="70" height="70" rx="4"/>
+          <line class="shaft-x" x1="235" y1="355" x2="305" y2="425"/>
+          <line class="shaft-x" x1="305" y1="355" x2="235" y2="425"/>
+          
+          <rect class="shaft" x="235" y="440" width="70" height="70" rx="4"/>
+          <line class="shaft-x" x1="235" y1="440" x2="305" y2="510"/>
+          <line class="shaft-x" x1="305" y1="440" x2="235" y2="510"/>
+
+          <rect class="stairs" x="410" y="270" width="90" height="240" rx="4"/>
+          <line x1="455" y1="270" x2="455" y2="510" stroke="#64748b" stroke-width="2"/>
+         
+          <text class="hall-text" x="370" y="530">ХОЛЛ</text>
+
+          <rect x="20" y="20" width="700" height="800" fill="none" stroke="var(--stroke-outer)" stroke-width="6" rx="2" pointer-events="none"/>
+          
+          <polygon class="apt" data-slot="1" data-area="36" points="20,180 220,180 220,380 20,380"/>
+          <text class="apt-num" x="120" y="240" data-label="1">1</text>
+          <text class="apt-area" x="120" y="280" data-area-label="1">36 м²</text>
+          <text class="apt-name" x="120" y="310" data-name-label="1"></text>
+          <text class="vote-icon" x="200" y="200" data-icon-label="1"></text>
+
+          <polygon class="apt" data-slot="2" data-area="66" points="20,20 350,20 350,250 220,250 220,180 20,180"/>
+          <text class="apt-num" x="185" y="80" data-label="2">2</text>
+          <text class="apt-area" x="185" y="120" data-area-label="2">66 м²</text>
+          <text class="apt-name" x="185" y="150" data-name-label="2"></text>
+          <text class="vote-icon" x="330" y="40" data-icon-label="2"></text>
+
+          <polygon class="apt" data-slot="3" data-area="79" points="350,20 700,20 700,180 520,180 520,250 350,250"/>
+          <text class="apt-num" x="525" y="80" data-label="3">3</text>
+          <text class="apt-area" x="525" y="120" data-area-label="3">79 м²</text>
+          <text class="apt-name" x="525" y="150" data-name-label="3"></text>
+          <text class="vote-icon" x="680" y="40" data-icon-label="3"></text>
+
+          <polygon class="apt" data-slot="10" data-area="34" points="20,370 220,370 220,550 20,550"/>
+          <text class="apt-num" x="120" y="430" data-label="10">10</text>
+          <text class="apt-area" x="120" y="470" data-area-label="10">34 м²</text>
+          <text class="apt-name" x="120" y="500" data-name-label="10"></text>
+          <text class="vote-icon" x="200" y="390" data-icon-label="10"></text>
+
+          <polygon class="apt" data-slot="4" data-area="38" points="520,180 700,180 700,380 520,380"/>
+          <text class="apt-num" x="610" y="240" data-label="4">4</text>
+          <text class="apt-area" x="610" y="280" data-area-label="4">38 м²</text>
+          <text class="apt-name" x="610" y="310" data-name-label="4"></text>
+          <text class="vote-icon" x="680" y="200" data-icon-label="4"></text>
+
+          <polygon class="apt" data-slot="5" data-area="34" points="520,370 700,370 700,550 520,550"/>
+          <text class="apt-num" x="610" y="430" data-label="5">5</text>
+          <text class="apt-area" x="610" y="470" data-area-label="5">34 м²</text>
+          <text class="apt-name" x="610" y="500" data-name-label="5"></text>
+          <text class="vote-icon" x="680" y="390" data-icon-label="5"></text>
+
+          <polygon class="apt" data-slot="9" data-area="49" points="20,550 250,550 250,800 20,800"/>
+          <text class="apt-num" x="135" y="630" data-label="9">9</text>
+          <text class="apt-area" x="135" y="670" data-area-label="9">49 м²</text>
+          <text class="apt-name" x="135" y="700" data-name-label="9"></text>
+          <text class="vote-icon" x="230" y="570" data-icon-label="9"></text>
+
+          <polygon class="apt" data-slot="8" data-area="21" points="250,550 370,550 370,800 250,800"/>
+          <text class="apt-num" x="310" y="630" data-label="8">8</text>
+          <text class="apt-area" x="310" y="670" data-area-label="8">21 м²</text>
+          <text class="apt-name" x="310" y="700" data-name-label="8"></text>
+          <text class="vote-icon" x="350" y="570" data-icon-label="8"></text>
+
+          <polygon class="apt" data-slot="7" data-area="24" points="370,550 490,550 490,800 370,800"/>
+          <text class="apt-num" x="430" y="630" data-label="7">7</text>
+          <text class="apt-area" x="430" y="670" data-area-label="7">24 м²</text>
+          <text class="apt-name" x="430" y="700" data-name-label="7"></text>
+          <text class="vote-icon" x="470" y="570" data-icon-label="7"></text>
+
+          <polygon class="apt" data-slot="6" data-area="52" points="490,550 700,550 700,800 490,800"/>
+          <text class="apt-num" x="595" y="630" data-label="6">6</text>
+          <text class="apt-area" x="595" y="670" data-area-label="6">52 м²</text>
+          <text class="apt-name" x="595" y="700" data-name-label="6"></text>
+          <text class="vote-icon" x="680" y="570" data-icon-label="6"></text>
+
+        </svg>
+      </div>
+    </div>
+
+    <div class="form-panel">
+      <h2>Данные жильца</h2>
+      <div id="formEmpty" class="form-empty">
+        Выберите квартиру на схеме, чтобы ввести имя и данные.
+      </div>
+
+      <div id="formContent" style="display:none;">
+        <span class="apartment-tag" id="apartmentTag">Кв. 1</span>
+
+        <div class="field">
+          <label for="nameInput">ФИО (макс. 15 знаков) *</label>
+          <input type="text" id="nameInput" placeholder="Иван Иванов" maxlength="15" autocomplete="name">
+          <div class="error" id="nameError">Введите имя</div>
+        </div>
+
+        <div class="field">
+          <label for="phoneInput">Номер телефона (необязательно)</label>
+          <input type="tel" id="phoneInput" placeholder="+7 900 000-00-00" autocomplete="tel">
+        </div>
+
+        <div class="field">
+          <label for="voteInput">Голосование</label>
+          <select id="voteInput">
+            <option value="none">Воздержался</option>
+            <option value="for">За</option>
+            <option value="against">Против</option>
+          </select>
+        </div>
+
+        <div class="actions">
+          <button class="btn-primary" id="saveBtn">Сохранить</button>
+          <button class="btn-secondary" id="cancelBtn">Отмена</button>
+        </div>
+        <div class="saved-info" id="savedInfo">✓ Данные сохранены</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-panel">
+    <h2>📊 Статистика дома</h2>
+    
+    <div class="stat-block">
+      <h3>Площадь</h3>
+      <div class="stat-row">
+        <span class="label">Общая площадь дома:</span>
+        <span class="value" id="statTotalArea">0 м²</span>
+      </div>
+      <div class="stat-row">
+        <span class="label">Площадь текущего этажа:</span>
+        <span class="value" id="statFloorArea">0 м²</span>
+      </div>
+    </div>
+
+    <div class="stat-block">
+      <h3>Голосование (от количества квартир)</h3>
+      <div class="stat-row">
+        <span class="label">Всего квартир в доме:</span>
+        <span class="value" id="statTotalApts">0</span>
+      </div>
+      <div class="stat-row">
+        <span class="label">За:</span>
+        <span class="value for" id="statVoteForCount">0 (0%)</span>
+      </div>
+      <div class="stat-row">
+        <span class="label">Против:</span>
+        <span class="value against" id="statVoteAgainstCount">0 (0%)</span>
+      </div>
+      <div class="progress-bar" title="Соотношение голосов по количеству">
+        <div class="for-fill" id="barCountFor" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="stat-block">
+      <h3>Голосование (от площади)</h3>
+      <div class="stat-row">
+        <span class="label">За:</span>
+        <span class="value for" id="statVoteForArea">0 м² (0%)</span>
+      </div>
+      <div class="stat-row">
+        <span class="label">Против:</span>
+        <span class="value against" id="statVoteAgainstArea">0 м² (0%)</span>
+      </div>
+      <div class="progress-bar" title="Соотношение голосов по площади">
+        <div class="for-fill" id="barAreaFor" style="width: 0%"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ВАШ АДРЕС БЭКЕНДА
+  const API_BASE_URL = 'https://oss-backend-svallou-mj8.onreza.app';
+
+  const TOTAL_FLOORS = 24;
+  const FIRST_RESIDENTIAL_FLOOR = 2;
+  const APARTMENTS_PER_FLOOR = 10;
+
+  let currentFloor = FIRST_RESIDENTIAL_FLOOR;
+  let selectedSlot = null;
+  let contacts = {}; // Здесь будут храниться данные с сервера
+
+  const prevBtn = document.getElementById('prevFloor');
+  const nextBtn = document.getElementById('nextFloor');
+  const floorInput = document.getElementById('floorInput');
+  const goFloorBtn = document.getElementById('goFloorBtn');
+  const floorHint = document.getElementById('floorHint');
+
+  const formEmpty = document.getElementById('formEmpty');
+  const formContent = document.getElementById('formContent');
+  const apartmentTag = document.getElementById('apartmentTag');
+  const nameInput = document.getElementById('nameInput');
+  const phoneInput = document.getElementById('phoneInput');
+  const voteInput = document.getElementById('voteInput');
+  const nameError = document.getElementById('nameError');
+  const savedInfo = document.getElementById('savedInfo');
+  const saveBtn = document.getElementById('saveBtn');
+
+  const statTotalArea = document.getElementById('statTotalArea');
+  const statFloorArea = document.getElementById('statFloorArea');
+  const statTotalApts = document.getElementById('statTotalApts');
+  const statVoteForCount = document.getElementById('statVoteForCount');
+  const statVoteAgainstCount = document.getElementById('statVoteAgainstCount');
+  const statVoteForArea = document.getElementById('statVoteForArea');
+  const statVoteAgainstArea = document.getElementById('statVoteAgainstArea');
+  const barCountFor = document.getElementById('barCountFor');
+  const barAreaFor = document.getElementById('barAreaFor');
+
+  function firstApartmentNumber(floor) {
+    return (floor - FIRST_RESIDENTIAL_FLOOR) * APARTMENTS_PER_FLOOR + 1;
+  }
+  function apartmentNumber(floor, slot) {
+    return firstApartmentNumber(floor) + (slot - 1);
+  }
+  function contactKey(aptNum) {
+    return `apt-${aptNum}`;
+  }
+
+  function setFloorHint(errorText) {
+    if (errorText) {
+      floorHint.textContent = errorText;
+      floorHint.classList.add('error');
+    } else {
+      const first = firstApartmentNumber(currentFloor);
+      const last = first + APARTMENTS_PER_FLOOR - 1;
+      floorHint.innerHTML = `Текущий этаж: <strong>${currentFloor}</strong> · квартиры ${first}–${last}`;
+      floorHint.classList.remove('error');
+    }
+  }
+
+  // --- ЗАГРУЗКА ДАННЫХ С СЕРВЕРА ---
+  async function fetchOssResidents() {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/oss/residents`);
+      contacts = await response.json();
+      renderFloor();
+    } catch (error) {
+      console.error('Ошибка загрузки данных ОСС:', error);
+      floorHint.textContent = "Ошибка подключения к серверу. Попробуйте обновить страницу.";
+      floorHint.classList.add('error');
+    }
+  }
+
+  function renderFloor() {
+    prevBtn.disabled = currentFloor <= FIRST_RESIDENTIAL_FLOOR;
+    nextBtn.disabled = currentFloor >= TOTAL_FLOORS;
+    floorInput.value = currentFloor;
+    setFloorHint();
+
+    document.querySelectorAll('.apt').forEach(poly => {
+      const slot = Number(poly.dataset.slot);
+      const num = apartmentNumber(currentFloor, slot);
+      
+      const numLabel = document.querySelector(`.apt-num[data-label="${slot}"]`);
+      if (numLabel) numLabel.textContent = num;
+
+      poly.classList.remove('occupied', 'voted-for', 'voted-against', 'selected');
+
+      const nameLabel = document.querySelector(`.apt-name[data-name-label="${slot}"]`);
+      const iconLabel = document.querySelector(`.vote-icon[data-icon-label="${slot}"]`);
+      if (nameLabel) nameLabel.textContent = '';
+      if (iconLabel) {
+        iconLabel.textContent = '';
+        iconLabel.classList.remove('for', 'against');
+      }
+
+      const record = contacts[contactKey(num)];
+      if (record) {
+        poly.classList.add('occupied');
+        if (nameLabel && record.name) {
+          nameLabel.textContent = record.name;
+        }
+        if (record.vote === 'for') {
+          poly.classList.add('voted-for');
+          if (iconLabel) {
+            iconLabel.textContent = '✓';
+            iconLabel.classList.add('for');
+          }
+        } else if (record.vote === 'against') {
+          poly.classList.add('voted-against');
+          if (iconLabel) {
+            iconLabel.textContent = '✕';
+            iconLabel.classList.add('against');
+          }
+        }
+      }
+
+      if (selectedSlot === slot) {
+        poly.classList.add('selected');
+      }
+    });
+    
+    updateStatistics();
+  }
+
+  function updateStatistics() {
+    const aptPolys = Array.from(document.querySelectorAll('.apt'));
+    const floorAreaTotal = aptPolys.reduce((sum, p) => sum + Number(p.dataset.area), 0);
+    const totalAreaHouse = floorAreaTotal * (TOTAL_FLOORS - 1);
+    const totalAptsHouse = APARTMENTS_PER_FLOOR * (TOTAL_FLOORS - 1);
+
+    statTotalArea.textContent = `${totalAreaHouse} м²`;
+    statFloorArea.textContent = `${floorAreaTotal} м²`;
+    statTotalApts.textContent = totalAptsHouse;
+
+    let forCount = 0;
+    let againstCount = 0;
+    let forArea = 0;
+    let againstArea = 0;
+
+    for (let floor = FIRST_RESIDENTIAL_FLOOR; floor <= TOTAL_FLOORS; floor++) {
+      for (let slot = 1; slot <= APARTMENTS_PER_FLOOR; slot++) {
+        const num = apartmentNumber(floor, slot);
+        const record = contacts[contactKey(num)];
+        
+        if (record && record.vote && record.vote !== 'none') {
+          const poly = document.querySelector(`.apt[data-slot="${slot}"]`);
+          const area = poly ? Number(poly.dataset.area) : 0;
+
+          if (record.vote === 'for') {
+            forCount++;
+            forArea += area;
+          } else if (record.vote === 'against') {
+            againstCount++;
+            againstArea += area;
+          }
+        }
+      }
+    }
+
+    const pctForCount = totalAptsHouse > 0 ? (forCount / totalAptsHouse) * 100 : 0;
+    const pctAgainstCount = totalAptsHouse > 0 ? (againstCount / totalAptsHouse) * 100 : 0;
+    
+    statVoteForCount.textContent = `${forCount} (${pctForCount.toFixed(1)}%)`;
+    statVoteAgainstCount.textContent = `${againstCount} (${pctAgainstCount.toFixed(1)}%)`;
+    barCountFor.style.width = `${pctForCount}%`;
+
+    const pctForArea = totalAreaHouse > 0 ? (forArea / totalAreaHouse) * 100 : 0;
+    const pctAgainstArea = totalAreaHouse > 0 ? (againstArea / totalAreaHouse) * 100 : 0;
+
+    statVoteForArea.textContent = `${forArea} м² (${pctForArea.toFixed(1)}%)`;
+    statVoteAgainstArea.textContent = `${againstArea} м² (${pctAgainstArea.toFixed(1)}%)`;
+    barAreaFor.style.width = `${pctForArea}%`;
+  }
+
+  function selectSlot(slot) {
+    selectedSlot = slot;
+    const num = apartmentNumber(currentFloor, slot);
+
+    document.querySelectorAll('.apt').forEach(poly => {
+      poly.classList.toggle('selected', Number(poly.dataset.slot) === slot);
+    });
+
+    formEmpty.style.display = 'none';
+    formContent.style.display = 'block';
+    savedInfo.classList.remove('show');
+
+    const poly = document.querySelector(`.apt[data-slot="${slot}"]`);
+    const area = poly ? poly.getAttribute('data-area') : '';
+    
+    apartmentTag.textContent = `Кв. ${num} · этаж ${currentFloor} (${area} м²)`;
+
+    const existing = contacts[contactKey(num)];
+    nameInput.value = existing ? existing.name : '';
+    phoneInput.value = existing ? (existing.phone || '') : '';
+    voteInput.value = existing && existing.vote ? existing.vote : 'none';
+
+    nameError.classList.remove('show');
+   
