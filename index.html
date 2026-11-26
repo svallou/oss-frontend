@@ -562,7 +562,7 @@
 
   let currentFloor = FIRST_RESIDENTIAL_FLOOR;
   let selectedSlot = null;
-  let contacts = {}; // Здесь будут храниться данные с сервера
+  let contacts = {}; // Здесь хранятся данные с сервера
 
   const prevBtn = document.getElementById('prevFloor');
   const nextBtn = document.getElementById('nextFloor');
@@ -750,4 +750,105 @@
     voteInput.value = existing && existing.vote ? existing.vote : 'none';
 
     nameError.classList.remove('show');
-   
+    nameInput.classList.remove('invalid');
+    nameInput.focus();
+  }
+
+  function validate() {
+    nameError.classList.remove('show');
+    nameInput.classList.remove('invalid');
+    
+    if (!nameInput.value.trim()) {
+      nameError.classList.add('show');
+      nameInput.classList.add('invalid');
+      return false;
+    }
+    return true;
+  }
+
+  // --- СОХРАНЕНИЕ ДАННЫХ НА СЕРВЕР ---
+  async function saveContact() {
+    if (selectedSlot === null) return;
+    if (!validate()) return;
+
+    const num = apartmentNumber(currentFloor, selectedSlot);
+    const dataToSave = {
+      apartmentNumber: num,
+      floor: currentFloor,
+      name: nameInput.value.trim(),
+      phone: phoneInput.value.trim(),
+      vote: voteInput.value
+    };
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/oss/residents`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dataToSave)
+      });
+      
+      if (response.ok) {
+        savedInfo.classList.add('show');
+        await fetchOssResidents(); // Обновляем данные с сервера
+      } else {
+        alert('Ошибка при сохранении на сервере');
+      }
+    } catch (error) {
+      console.error('Ошибка:', error);
+      alert('Не удалось сохранить данные. Проверьте соединение.');
+    }
+  }
+
+  function cancelSelection() {
+    selectedSlot = null;
+    formContent.style.display = 'none';
+    formEmpty.style.display = 'block';
+    document.querySelectorAll('.apt').forEach(poly => poly.classList.remove('selected'));
+  }
+
+  function goToFloor(floor) {
+    floor = Number(floor);
+    if (!Number.isInteger(floor) || floor < FIRST_RESIDENTIAL_FLOOR || floor > TOTAL_FLOORS) {
+      setFloorHint(`Этаж должен быть от ${FIRST_RESIDENTIAL_FLOOR} до ${TOTAL_FLOORS}`);
+      floorInput.classList.add('invalid');
+      return;
+    }
+    floorInput.classList.remove('invalid');
+    currentFloor = floor;
+    cancelSelection();
+    renderFloor();
+  }
+
+  document.querySelectorAll('.apt').forEach(poly => {
+    poly.addEventListener('click', () => selectSlot(Number(poly.dataset.slot)));
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (currentFloor > FIRST_RESIDENTIAL_FLOOR) goToFloor(currentFloor - 1);
+  });
+  nextBtn.addEventListener('click', () => {
+    if (currentFloor < TOTAL_FLOORS) goToFloor(currentFloor + 1);
+  });
+  goFloorBtn.addEventListener('click', () => goToFloor(floorInput.value));
+  
+  floorInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') goToFloor(floorInput.value);
+  });
+  floorInput.addEventListener('input', () => {
+    floorInput.classList.remove('invalid');
+    setFloorHint();
+  });
+
+  saveBtn.addEventListener('click', saveContact);
+  document.getElementById('cancelBtn').addEventListener('click', cancelSelection);
+
+  nameInput.addEventListener('input', () => {
+    nameInput.classList.remove('invalid');
+    nameError.classList.remove('show');
+  });
+
+  // Инициализация при загрузке страницы (загружаем данные с сервера)
+  fetchOssResidents();
+</script>
+</body>
+</html>
