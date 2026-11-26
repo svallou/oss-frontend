@@ -614,16 +614,16 @@
 
   // --- ЗАГРУЗКА ДАННЫХ С СЕРВЕРА ---
   async function fetchOssResidents() {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/oss/residents`);
-      contacts = await response.json();
-      renderFloor();
-    } catch (error) {
-      console.error('Ошибка загрузки данных ОСС:', error);
-      floorHint.textContent = "Ошибка подключения к серверу. Попробуйте обновить страницу.";
-      floorHint.classList.add('error');
-    }
+  try {
+    const response = await fetch(`${API_BASE_URL}/?action=residents`);
+    contacts = await response.json();
+    renderFloor();
+  } catch (error) {
+    console.error('Ошибка загрузки данных ОСС:', error);
+    floorHint.textContent = "Ошибка подключения к серверу. Попробуйте обновить страницу.";
+    floorHint.classList.add('error');
   }
+}
 
   function renderFloor() {
     prevBtn.disabled = currentFloor <= FIRST_RESIDENTIAL_FLOOR;
@@ -781,7 +781,7 @@
     };
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/oss/residents`, {
+      const response = await fetch(`${API_BASE_URL}/?action=residents`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dataToSave)
